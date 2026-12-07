@@ -29,7 +29,7 @@ Mỗi từ vựng các em học sẽ được đặt trên một **Kệ sách** 
 ## 6. Luật điểm chuyên cần & Nợ bài
 - **Nộp đúng hạn:** Nhận trọn 100% chuyên cần.
 - **Nộp trễ:** Mỗi ngày trễ bị trừ 10% (điểm chuyên cần bài đó giảm kịch kim còn 30%).
-- **Trễ quá 7 ngày:** Bài đó sẽ bị khóa và tính 0 điểm (Mất bài).
+- **Trễ nhiều ngày:** Điểm chuyên cần bài đó có thể về 0 (sau 10 ngày trễ), nhưng bài **không bị khoá** — em vẫn phải vào làm cho đủ. Chưa làm bù xong thì không mở được bài mới.
 - **Đặc biệt lưu ý:** Nếu đang nợ bài cũ, các em bắt buộc phải làm bù bài cũ trước thì web mới cho làm bài mới!
 
 ## 7. Cày level & Báo lỗi câu hỏi

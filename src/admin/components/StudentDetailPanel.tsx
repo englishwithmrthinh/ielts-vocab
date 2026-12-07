@@ -11,7 +11,6 @@ const LESSON_STATE: Record<NonNullable<LessonState> | 'none', { label: string; t
   submitted: { label: 'Đã nộp', tone: 'teal' },
   open: { label: 'Đang mở', tone: 'blue' },
   owing: { label: 'Đang nợ', tone: 'red' },
-  abandoned: { label: 'Bỏ bài', tone: 'slate' },
   locked: { label: 'Chưa mở', tone: 'slate' },
   off: { label: 'Nghỉ', tone: 'slate' },
   none: { label: 'Chưa tính', tone: 'slate' },
@@ -79,18 +78,6 @@ export function StudentDetailPanel({ studentId, onClose }: { studentId: string; 
                   </Row>
                 ))}
               </Section>
-
-              {data.abandoned.length > 0 && (
-                <Section title="Bỏ bài" count={data.abandoned.length} tone="slate" hint="Quá 7 ngày, tính 0 điểm.">
-                  {data.abandoned.map((it) => (
-                    <Row key={it.milestone_id}>
-                      <span className="font-medium text-slate-700">{dateLabel(it.date)}</span>
-                      <Dot /><span className="text-slate-500">hạn {vnDue(it.deadline_at)}</span>
-                      <Dot /><span className="text-slate-500">{progress(it)}</span>
-                    </Row>
-                  ))}
-                </Section>
-              )}
 
               <Section title="Đang mở" count={data.open.length} tone="blue" empty="Không có bài đang mở.">
                 {data.open.map((it) => (

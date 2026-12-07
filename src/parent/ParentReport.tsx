@@ -111,10 +111,9 @@ function Report({ d }: { d: ParentReportResponse }) {
         />
         <Big value={`${s.attendance_pct}%`} label="Chuyên cần" tone={attTone} />
       </div>
-      {(s.abandoned > 0 || s.owing > 0) && (
+      {s.owing > 0 && (
         <p className="rounded-xl bg-bad-bg px-3 py-2 text-sm text-bad-ink">
-          {s.abandoned > 0 && `Bỏ ${s.abandoned} bài (quá 7 ngày không nộp). `}
-          {s.owing > 0 && `Đang nợ ${s.owing} bài.`}
+          Đang nợ {s.owing} bài — con cần làm bù.
         </p>
       )}
 

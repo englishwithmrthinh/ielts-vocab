@@ -11,7 +11,7 @@ const KIND: Partial<Record<number, MilestoneKind>> = { 2: 'tue', 5: 'fri', 7: 's
 export function mockCalendar(month = monthKey(todayVN()), today = todayVN()) {
   const pattern: [AssignmentStatus, number][] = [
     ['submitted', 0], ['submitted', 0], ['submitted', 2], ['off', 0], ['submitted', 0],
-    ['submitted', 6], ['submitted', 0], ['abandoned', 0], ['submitted', 1], ['submitted', 0],
+    ['submitted', 6], ['submitted', 0], ['owing', 10], ['submitted', 1], ['submitted', 0],
   ];
   let k = 0;
   return daysInMonth(month)
@@ -28,7 +28,7 @@ export function mockCalendar(month = monthKey(todayVN()), today = todayVN()) {
         date,
         kind: KIND[isoWeekday(date)]!,
         status,
-        score_pct: status === 'submitted' ? (scoreForDaysLate(late) ?? 0) : status === 'abandoned' ? 0 : null,
+        score_pct: status === 'submitted' ? scoreForDaysLate(late) : null,
         days_late: status === 'submitted' ? late : null,
       };
     });

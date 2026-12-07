@@ -20,12 +20,14 @@ describe('chưa có từ thì chưa có bài', () => {
   });
 });
 
-describe('bài rỗng (0 câu) chưa nộp không tính là đã có bài', () => {
+describe('bài rỗng (0 câu) không tính là đã có bài — dù đã nộp hay chưa', () => {
   it('countsAsStarted', async () => {
     const { countsAsStarted } = await import('../first-due');
-    expect(countsAsStarted({ required_count: 0, status: 'open' })).toBe(false);
-    expect(countsAsStarted({ required_count: null, status: 'open' })).toBe(false);
-    expect(countsAsStarted({ required_count: 0, status: 'submitted' })).toBe(true);
-    expect(countsAsStarted({ required_count: 15, status: 'open' })).toBe(true);
+    expect(countsAsStarted({ required_count: 0 })).toBe(false);
+    expect(countsAsStarted({ required_count: null })).toBe(false);
+    // Sửa lỗi 18/11: bài rỗng ĐÃ NỘP trước đây bị tính là đã có bài → các mốc sau trừ trễ oan.
+    // Nay: required_count = 0 thì không tính, bất kể đã nộp hay chưa.
+    expect(countsAsStarted({ required_count: 0 })).toBe(false);
+    expect(countsAsStarted({ required_count: 15 })).toBe(true);
   });
 });

@@ -61,10 +61,8 @@ export const ASSIGNMENT_LIMITS = {
 };
 
 export const LATENESS = {
-  /** Trừ mỗi ngày trễ (điểm %) */
+  /** Trừ mỗi ngày trễ (điểm %); sàn ở 0 — không còn "Bỏ bài" sau 7 ngày. */
   penaltyPerDay: 10,
-  /** Số ngày trễ tối đa còn được nộp; quá thì Bỏ bài */
-  maxLateDays: 7,
 };
 
 export const SPELLING_MASK_RATIO = 0.4; // G

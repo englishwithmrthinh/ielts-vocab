@@ -1,8 +1,9 @@
 /**
  * Trang Học sinh (cần cookie admin). Chủ sở hữu: Sếp (backend); giao diện: Claude 3.
  *
- * GET /api/admin/students/owing → { owing: { [student_id]: number }, abandoned: { [student_id]: number } }
- *     Số bài đang nợ (còn làm bù được) và số bài đã bỏ (quá 7 ngày) của từng em — cho huy hiệu "Nợ N".
+ * GET /api/admin/students/owing → { owing: { [student_id]: number } }
+ *     Số bài đang nợ của từng em — cho huy hiệu "Nợ N".
+ *     (Từ 07/12/2026: bỏ "Bỏ bài"; abandoned không còn, chỉ còn "Nợ".)
  * GET /api/admin/students/detail?id=… → StudentDetail (src/admin/lib/adminApi.ts)
  *     Bài đang nợ / đang mở, bài đã nộp gần đây, các bộ từ đã nhận (kèm trạng thái ở mốc hạn của bộ), link lịch tháng.
  * Luật trạng thái: netlify/lib/student-status.ts (hạn riêng, chưa vào lớp, chưa có từ thì chưa có bài).
@@ -32,14 +33,12 @@ async function owingCounts() {
   const now = new Date().toISOString();
   const { states } = await loadStates(now);
   const owing: Record<string, number> = {};
-  const abandoned: Record<string, number> = {};
   for (const [id, list] of states) {
     const o = list.filter((s) => s.status === 'owing').length;
-    const b = list.filter((s) => s.status === 'abandoned').length;
     if (o) owing[id] = o;
-    if (b) abandoned[id] = b;
   }
-  return { owing, abandoned };
+  // Giữ abandoned = {} để frontend cũ (trước khi deploy) không nổ; sau khi cả hai lên web sẽ dọn.
+  return { owing, abandoned: {} as Record<string, number> };
 }
 
 async function detail(id: string): Promise<StudentDetail> {
@@ -62,7 +61,8 @@ async function detail(id: string): Promise<StudentDetail> {
   return {
     student: { id: st.id, code: st.code, name: st.name, active: st.active, class_name: cls?.name ?? null, created_at: st.created_at },
     owing: list.filter((s) => s.status === 'owing').map((s) => item(s, now)),
-    abandoned: list.filter((s) => s.status === 'abandoned').map((s) => item(s, now)),
+    // Giữ mảng rỗng để tương thích với frontend cũ trong thời gian chuyển; luật mới không sinh abandoned.
+    abandoned: [] as StudentDetailItem[],
     open: list.filter((s) => s.status === 'open').map((s) => item(s, now)),
     recent: list.filter((s) => s.status === 'submitted')
       .sort((a, b) => (b.a?.submitted_at ?? '').localeCompare(a.a?.submitted_at ?? '')).slice(0, 8).map((s) => item(s, now)),
