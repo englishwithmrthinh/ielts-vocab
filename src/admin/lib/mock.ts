@@ -99,12 +99,11 @@ const demoDetail: LessonDetail = {
 function demoStats(i: number, month: string): MonthlyStats {
   const total = 13;
   const late = i % 4 === 1 ? 2 : i % 5 === 3 ? 1 : 0;
-  const abandoned = i % 7 === 6 ? 1 : 0;
-  const owing = i % 6 === 5 ? 1 : 0;
-  const on_time = total - late - abandoned - owing - (i % 3 === 2 ? 1 : 0);
+  const owing = (i % 6 === 5 ? 1 : 0) + (i % 7 === 6 ? 1 : 0);
+  const on_time = total - late - owing - (i % 3 === 2 ? 1 : 0);
   const submitted = on_time + late;
   return {
-    month, total, submitted, on_time, late, abandoned, owing,
+    month, total, submitted, on_time, late, abandoned: 0, owing,
     total_days_late: late * 2, avg_days_late: late ? 2 : 0,
     attendance_pct: Math.round(((on_time * 100 + late * 80) / total) * 10) / 10,
     words_assigned: 60, words_passed: 18 + ((i * 7) % 25), words_learning: 30 - ((i * 3) % 10), accuracy_pct: 68 + ((i * 5) % 28),
@@ -237,7 +236,7 @@ export async function mockApi<T>(method: string, path: string, body?: unknown): 
       lesson: { id: 'l1', number: 23, title: 'Environment', status: 'published' },
       milestone: { id: 'm-demo', date: vnDate(d), kind: 'fri', opens_at: new Date(Date.parse(dl) - 3 * 86400_000).toISOString(), deadline_at: dl, is_off: false },
       inferred: false, state: 'overdue', daysOverdue: 2,
-      counts: { total: 6, submitted: 2, doing: 1, notStarted: 1, owing: 2, abandoned: 0 }, students, spillCount: 1, extensionsReady: true,
+      counts: { total: 6, submitted: 2, doing: 1, notStarted: 1, owing: 2 }, students, spillCount: 1, extensionsReady: true,
     });
   }
   if (route === 'POST /api/admin/lessons/deadline' || route === 'POST /api/admin/lessons/deadline/clear') {
@@ -398,7 +397,9 @@ export async function mockApi<T>(method: string, path: string, body?: unknown): 
   if (route === 'GET /api/admin/students/owing') {
     const owing: Record<string, number> = {};
     state.students.forEach((x, i) => { if (i % 3 === 0) owing[x.id] = 1 + (i % 2); });
-    return ok({ owing, abandoned: state.students[1] ? { [state.students[1].id]: 1 } : {} });
+    // Dồn số bài "abandoned" (luật cũ) sang "owing" trong demo
+    if (state.students[1]) owing[state.students[1].id] = (owing[state.students[1].id] ?? 0) + 1;
+    return ok({ owing, abandoned: {} });
   }
   if (route === 'GET /api/admin/students/detail') {
     const st = state.students.find((x) => x.id === url.searchParams.get('id')) ?? state.students[0]!;
@@ -410,8 +411,8 @@ export async function mockApi<T>(method: string, path: string, body?: unknown): 
     });
     return ok({
       student: { id: st.id, code: st.code, name: st.name, active: st.active, class_name: 'IELTS Foundation T3-T6', created_at: st.created_at },
-      owing: [it(-1, 'owing', { days_late: 1, answered: 6 })],
-      abandoned: st.id === 's2' ? [it(-12, 'abandoned', { days_late: 11 })] : [],
+      owing: [it(-1, 'owing', { days_late: 1, answered: 6 }), ...(st.id === 's2' ? [it(-12, 'owing', { days_late: 12 })] : [])],
+      abandoned: [],
       open: [it(1, 'open', { required: null }), it(-3, 'open', { extended: true, deadline_at: dl(1), answered: 10 })],
       recent: [it(-5, 'submitted', { answered: 24, submitted_at: dl(-5), score_pct: 100, days_late: 0 }), it(-8, 'submitted', { answered: 20, submitted_at: dl(-7), score_pct: 90, days_late: 1 })],
       lessons: state.lessons.slice(0, 4).map((l, i) => ({ id: l.id, number: l.number, title: l.title ?? null, status: l.status, taught_on: l.taught_on,

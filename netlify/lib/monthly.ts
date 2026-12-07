@@ -62,7 +62,7 @@ export async function computeMonth(month: string, now: string, isDraft: boolean)
   const out = new Map<string, { student: Stu; stats: MonthlyStats; badges: BadgeCode[] }>();
   for (const s of students) {
     const cells: MonthlyStats['cells'] = [];
-    let total = 0, submitted = 0, onTime = 0, late = 0, abandoned = 0, owing = 0, daysLateSum = 0, scoreSum = 0;
+    let total = 0, submitted = 0, onTime = 0, late = 0, owing = 0, daysLateSum = 0, scoreSum = 0;
     let sundays = 0, sundaysOk = 0;
     for (const m0 of ms) {
       const m = withExtension(m0, ext.get(extKey(s.id, m0.id))); // gia hạn riêng
@@ -78,8 +78,8 @@ export async function computeMonth(month: string, now: string, isDraft: boolean)
         submitted++;
         scoreSum += a?.score_pct ?? 0;
         if (a?.days_late) { late++; daysLateSum += a.days_late; } else { onTime++; if (m.kind === 'sun') sundaysOk++; }
-      } else if (st === 'abandoned') abandoned++;
-      else if (st === 'owing') owing++;
+      } else if (st === 'owing') owing++;
+      // Không còn 'abandoned': bài trễ bao lâu cũng là 'owing', làm bù đến khi đủ.
     }
     const myWords = sws.filter((w) => w.student_id === s.id);
     const passed = myWords.filter((w) => w.box === PASS_BOX).length;
@@ -88,7 +88,10 @@ export async function computeMonth(month: string, now: string, isDraft: boolean)
     for (const e of passEv) if (e.student_id === s.id && !firstPass.has(e.word_id)) firstPass.set(e.word_id, e.created_at);
     const passTimes = [...firstPass.values()];
     const stats: MonthlyStats = {
-      month, total, submitted, on_time: onTime, late, abandoned, owing: isDraft ? owing : 0,
+      month, total, submitted, on_time: onTime, late,
+      // Giữ field abandoned = 0 cho báo cáo cũ còn đọc được; luật mới không bỏ bài nữa.
+      abandoned: 0,
+      owing: isDraft ? owing : 0,
       total_days_late: daysLateSum, avg_days_late: late ? Math.round((daysLateSum / late) * 10) / 10 : 0,
       attendance_pct: total ? Math.round(scoreSum / total) : 0,
       words_assigned: myWords.length, words_passed: passed, words_learning: myWords.length - passed,
@@ -115,8 +118,8 @@ Data (JSON):
 {{stats_json}}
 
 Meaning of the data fields:
-- total: assignments in the month (excluding days off); submitted: assignments handed in; on_time: handed in on time; late: handed in late; abandoned: missed (not handed in within 7 days); owing: still overdue now
-- avg_days_late: average days late among late assignments; attendance_pct: monthly attendance score (100 = always on time, minus 10 points per late day)
+- total: assignments in the month (excluding days off); submitted: assignments handed in; on_time: handed in on time; late: handed in late; owing: still overdue now (keep making up until done — never dropped)
+- avg_days_late: average days late among late assignments; attendance_pct: monthly attendance score (100 = always on time, minus 10 points per late day, floor at 0)
 - words_assigned: words given so far; words_passed: words fully memorised; words_learning: words still being reviewed; accuracy_pct: percentage of correct answers this month
 
 Rules:

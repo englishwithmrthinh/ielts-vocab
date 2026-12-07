@@ -12,7 +12,7 @@
 
 **Phút 5–8: Luật cốt lõi**
 - "Mỗi tuần nộp 3 bài: Thứ 3, Thứ 6, Chủ nhật, hạn 23:59. Làm sớm lúc nào cũng được."
-- "Trễ mỗi ngày trừ 10% chuyên cần. Quá 7 ngày là mất bài. Đang nợ bài cũ thì phải làm bù trước mới làm được bài mới."
+- "Trễ mỗi ngày trừ 10% chuyên cần (sàn 0%). Không có bài nào bị mất — thiếu bài nào thì vẫn nợ bài đó, phải làm bù đến khi đủ. Đang nợ bài cũ thì phải làm bù trước mới làm được bài mới."
 - "Nộp đúng hạn liên tục để giữ chuỗi mốc, nhận huy hiệu, đua top 5 tuần."
 
 **Phút 8–12: Làm thử**

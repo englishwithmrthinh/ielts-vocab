@@ -66,7 +66,7 @@ async function getDeadline(id: string): Promise<LessonDeadline> {
   const base: LessonDeadline = {
     lesson: { id: c.lesson.id, number: c.lesson.number, title: c.lesson.title, status: c.lesson.status },
     milestone: null, inferred: c.inferred, state: 'none', daysOverdue: 0,
-    counts: { total: c.studentIds.length, submitted: 0, doing: 0, notStarted: 0, owing: 0, abandoned: 0 },
+    counts: { total: c.studentIds.length, submitted: 0, doing: 0, notStarted: 0, owing: 0 },
     students: [], spillCount: 0, extensionsReady: true,
   };
   const m = c.milestone;
@@ -105,7 +105,7 @@ async function getDeadline(id: string): Promise<LessonDeadline> {
     if (a?.status === 'submitted') status = 'submitted';
     else {
       const u = unsubmittedStatus(em, now);
-      status = u === 'owing' ? 'owing' : u === 'abandoned' ? 'abandoned' : u === 'off' ? 'off' : a && a.answered_count > 0 ? 'doing' : 'not_started';
+      status = u === 'owing' ? 'owing' : u === 'off' ? 'off' : a && a.answered_count > 0 ? 'doing' : 'not_started';
     }
     // Từ của bộ chưa làm lần nào mà không nằm trong bài này (bài đã chốt danh sách từ) → dư sang bài sau
     const left = unanswered.get(s.id);
@@ -121,10 +121,9 @@ async function getDeadline(id: string): Promise<LessonDeadline> {
     else if (status === 'doing') base.counts.doing++;
     else if (status === 'not_started') base.counts.notStarted++;
     else if (status === 'owing') base.counts.owing++;
-    else if (status === 'abandoned') base.counts.abandoned++;
     if (spill) base.spillCount++;
   }
-  const order = { owing: 0, abandoned: 1, not_started: 2, doing: 3, off: 4, submitted: 5 } as const;
+  const order = { owing: 0, not_started: 2, doing: 3, off: 4, submitted: 5 } as const;
   students.sort((p, q) => order[p.status] - order[q.status] || p.class_name.localeCompare(q.class_name, 'vi') || p.code.localeCompare(q.code));
   base.students = students;
   return base;

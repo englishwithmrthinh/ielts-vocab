@@ -87,7 +87,7 @@ async function listLessons() {
           if (submitted.has(`${sid}|${m.id}`)) { submittedCount++; continue; }
           if (beforeFirst(m, first.get(sid))) continue;
           const st = unsubmittedStatus(withExtension(m, ext.get(extKey(sid, m.id))), now);
-          if (st === 'owing' || st === 'abandoned') owingCount++;
+          if (st === 'owing') owingCount++;
         }
       }
       return {

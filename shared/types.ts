@@ -20,7 +20,8 @@ export type Box = 1 | 2 | 3 | 4 | 5 | 6;
 export const PASS_BOX = 6 as const;
 
 export type MilestoneKind = 'tue' | 'fri' | 'sun';
-export type AssignmentStatus = 'locked' | 'open' | 'submitted' | 'owing' | 'abandoned' | 'off';
+/** 'abandoned' đã bỏ theo quyết định 07/12/2026: bài trễ bao lâu cũng vẫn 'owing', làm bù đến khi đủ. */
+export type AssignmentStatus = 'locked' | 'open' | 'submitted' | 'owing' | 'off';
 export type AnswerMode = 'graded' | 'fix' | 'practice' | 'retry';
 export type TypingHint = 'extra_space' | 'missing_space' | 'one_letter' | 'swapped';
 export type LessonStatus = 'draft' | 'processing' | 'review' | 'published';
@@ -168,6 +169,7 @@ export interface MonthlyStats {
   submitted: number;      // đã nộp (đúng hạn + trễ)
   on_time: number;
   late: number;
+  /** Đã bỏ (giữ trường để báo cáo cũ còn đọc được); luật mới không sinh abandoned nữa, luôn = 0. */
   abandoned: number;
   owing: number;          // còn nợ lúc tạo báo cáo (chỉ ở bản Tạm tính)
   total_days_late: number;

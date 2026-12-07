@@ -349,7 +349,7 @@ function ReportPanel({ report: r, month, className, onClose, onSaved }: { report
         <Stat label="Chuyên cần" value={`${Math.round(st.attendance_pct)}%`} />
         <Stat label="Đúng hạn" value={`${st.on_time}`} />
         <Stat label="Trễ" value={`${st.late}${st.late ? ` (TB ${st.avg_days_late.toFixed(1)} ngày)` : ''}`} />
-        <Stat label="Bỏ / còn nợ" value={`${st.abandoned} / ${st.owing}`} />
+        <Stat label="Đang nợ" value={`${st.owing}`} />
         <Stat label="Độ chính xác" value={`${Math.round(st.accuracy_pct)}%`} />
         <Stat label="Từ đã thuộc" value={`${st.words_passed}/${st.words_assigned}`} />
         <Stat label="Đang học" value={`${st.words_learning}`} />

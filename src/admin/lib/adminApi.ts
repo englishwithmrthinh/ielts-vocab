@@ -28,7 +28,7 @@ export interface LessonSummary {
   due?: { date: string; kind: string; deadline_at: string } | null;
   /** id các lớp có học sinh được giao (lọc theo Lớp) */
   class_ids?: string[];
-  /** Ở mốc hạn của bộ: số em đã nộp / đang nợ (kể cả bỏ bài). Chỉ bộ đã phát hành có mốc hạn. */
+  /** Ở mốc hạn của bộ: số em đã nộp / đang nợ. Chỉ bộ đã phát hành có mốc hạn. */
   submitted_count?: number;
   owing_count?: number;
   /** Còn em đang nợ bài của bộ này (bộ lọc "Quá hạn") */
@@ -38,7 +38,7 @@ export interface LessonSummary {
 /** Một học sinh trong bảng hạn nộp của bộ từ */
 export interface LessonDeadlineStudent {
   id: string; code: string; name: string; class_name: string; active: boolean;
-  status: 'submitted' | 'doing' | 'not_started' | 'owing' | 'abandoned' | 'off';
+  status: 'submitted' | 'doing' | 'not_started' | 'owing' | 'off';
   /** Hạn hiệu lực của em này (có gia hạn riêng thì là hạn riêng) */
   deadline_at: string;
   /** Hạn riêng nếu đang được gia hạn riêng, không thì null */
@@ -57,7 +57,7 @@ export interface LessonDeadline {
   inferred: boolean;
   state: 'none' | 'locked' | 'open' | 'overdue' | 'off';
   daysOverdue: number;
-  counts: { total: number; submitted: number; doing: number; notStarted: number; owing: number; abandoned: number };
+  counts: { total: number; submitted: number; doing: number; notStarted: number; owing: number };
   students: LessonDeadlineStudent[];
   spillCount: number;
   /** false: chưa chạy migration 005 → chưa gia hạn riêng được */
@@ -69,7 +69,7 @@ export interface StudentDetailItem {
   milestone_id: string; date: string; kind: string;
   /** Hạn hiệu lực (có gia hạn riêng thì là hạn riêng) */
   deadline_at: string; extended: boolean;
-  status: 'locked' | 'open' | 'submitted' | 'owing' | 'abandoned' | 'off';
+  status: 'locked' | 'open' | 'submitted' | 'owing' | 'off';
   answered: number; required: number | null;
   submitted_at: string | null; score_pct: number | null; days_late: number | null;
 }
@@ -77,9 +77,9 @@ export interface StudentDetailItem {
 /** GET /api/admin/students/detail?id= */
 export interface StudentDetail {
   student: { id: string; code: string; name: string; active: boolean; class_name: string | null; created_at: string };
-  /** Đang nợ (quá hạn, còn làm bù được), cũ trước */
+  /** Đang nợ (quá hạn), cũ trước; luật mới (07/12/2026): trễ bao lâu cũng vẫn nợ, phải làm bù. */
   owing: StudentDetailItem[];
-  /** Bỏ bài (quá 7 ngày, 0 điểm) */
+  /** @deprecated Bỏ "Bỏ bài" từ 07/12/2026; mảng luôn rỗng. Giữ để frontend cũ không nổ. */
   abandoned: StudentDetailItem[];
   /** Đang mở (còn hạn) */
   open: StudentDetailItem[];
@@ -174,7 +174,7 @@ export const adminApi = {
     'POST', '/api/admin/reports/recompute', { id, rewrite_ai: rewriteAi }),
   /** Tính lại cả tháng (chạy nền, trả ngay). Tải lại danh sách sau ~1–3 phút; computedAt đổi là xong. */
   recomputeMonth: (month: string, rewriteAi = false) => call<unknown>('POST', '/api/jobs/monthly', { month, final: false, rewrite_ai: rewriteAi }),
-  studentOwing: () => call<{ owing: Record<string, number>; abandoned: Record<string, number> }>('GET', '/api/admin/students/owing'),
+  studentOwing: () => call<{ owing: Record<string, number>; abandoned?: Record<string, number> }>('GET', '/api/admin/students/owing'),
   studentDetail: (id: string) => call<StudentDetail>('GET', `/api/admin/students/detail?id=${id}`),
   lessonDeadline: (id: string) => call<LessonDeadline>('GET', `/api/admin/lessons/deadline?id=${id}`),
   extendLesson: (id: string, deadline: string, scope: 'all' | 'students', studentIds: string[] = []) =>

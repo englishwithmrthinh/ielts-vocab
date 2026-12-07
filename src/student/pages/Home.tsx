@@ -247,7 +247,6 @@ const KIND_SHORT = { tue: 'T3', fri: 'T6', sun: 'CN' } as const;
 
 function statusChip(c: ProgressResponse['calendar'][number]): { tone: 'ok' | 'mid' | 'low' | 'bad' | 'off' | 'brand' | 'blush'; text: string } {
   if (c.status === 'off') return { tone: 'off', text: 'Nghỉ' };
-  if (c.status === 'abandoned') return { tone: 'bad', text: 'Bỏ bài' };
   if (c.status === 'owing') return { tone: 'bad', text: 'Đang nợ' };
   if (c.status === 'open') return { tone: 'brand', text: 'Đang mở' };
   if (c.status === 'locked') return { tone: 'blush', text: 'Chưa mở' };

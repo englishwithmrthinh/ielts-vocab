@@ -23,7 +23,7 @@ export function mockReport(status: 'draft' | 'final'): ParentReportResponse {
       submitted: done.length,
       on_time: done.length - late.length,
       late: late.length,
-      abandoned: cells.filter((c) => c.status === 'abandoned').length,
+      abandoned: 0,
       owing: cells.filter((c) => c.status === 'owing').length,
       total_days_late: totalLate,
       avg_days_late: late.length ? Math.round((totalLate / late.length) * 10) / 10 : 0,

@@ -71,17 +71,19 @@ describe('lateness', () => {
   it('bài Thứ 3 10/11 nộp Thứ 5 12/11 = 80%', () => {
     expect(scoreIfSubmittedAt('2026-11-10', '2026-11-12T05:00:00Z')).toBe(80);
   });
-  it('trễ 7 ngày = 30%, ngày thứ 8 = Bỏ bài', () => {
+  it('trễ 7 ngày = 30%, trễ 10 ngày = 0 (sàn), vẫn còn nợ — không "Bỏ bài"', () => {
     expect(scoreForDaysLate(7)).toBe(30);
-    expect(scoreForDaysLate(8)).toBeNull();
+    expect(scoreForDaysLate(10)).toBe(0);
+    expect(scoreForDaysLate(30)).toBe(0);
   });
-  it('trạng thái bài chưa nộp theo thời gian', () => {
+  it('trạng thái bài chưa nộp theo thời gian — không còn "abandoned"', () => {
     const m = milestonesOfMonth('2026-11').find((x) => x.date === '2026-11-10')!;
     expect(unsubmittedStatus(m, '2026-11-08T10:00:00Z')).toBe('locked');
     expect(unsubmittedStatus(m, '2026-11-09T01:00:00Z')).toBe('open');
     expect(unsubmittedStatus(m, '2026-11-11T01:00:00Z')).toBe('owing');
-    expect(unsubmittedStatus(m, '2026-11-17T10:00:00Z')).toBe('owing'); // 7 ngày
-    expect(unsubmittedStatus(m, '2026-11-17T17:00:00Z')).toBe('abandoned'); // sang ngày 18/11 VN
+    expect(unsubmittedStatus(m, '2026-11-17T10:00:00Z')).toBe('owing');
+    expect(unsubmittedStatus(m, '2026-11-17T17:00:00Z')).toBe('owing'); // trễ 7 ngày vẫn 'owing'
+    expect(unsubmittedStatus(m, '2026-12-01T01:00:00Z')).toBe('owing'); // trễ cả tháng cũng 'owing'
     expect(unsubmittedStatus({ ...m, is_off: true }, '2026-11-11T01:00:00Z')).toBe('off');
   });
 });
