@@ -82,7 +82,6 @@ async function start(studentId: string, milestoneId: string): Promise<StartAssig
   if (!m || m.idx === null) throw new HttpError(404, 'not_found', 'Không tìm thấy bài này');
   const status = plan.status.get(m.id)!;
   if (status === 'locked') throw new HttpError(409, 'not_open', 'Bài này chưa mở');
-  if (status === 'abandoned') throw new HttpError(409, 'abandoned', 'Bài này đã quá 7 ngày, không làm được nữa');
   const existing = plan.assignments.get(m.id);
   if (existing) {
     return { assignmentId: existing.id, required: existing.required_count ?? 0, done: Math.min(existing.answered_count, existing.required_count ?? 0), canContinueExtra: false };
@@ -91,6 +90,11 @@ async function start(studentId: string, milestoneId: string): Promise<StartAssig
   if (older) throw new HttpError(409, 'blocked_by_older', `Làm bù bài ngày ${older.date} trước`);
 
   const sel = selectWords(words, m.idx);
+  // Không tạo bài rỗng: không có từ đến hạn VÀ không có từ đã học để bù câu ôn → coi như chưa có bài
+  // (sửa lỗi 18/11: bài rỗng đã nộp vẫn bị tính là đã có bài, mốc sau trừ trễ oan).
+  if (sel.graded.length === 0 && sel.filler.length === 0) {
+    throw new HttpError(409, 'no_words', 'Em chưa có từ để làm bài này');
+  }
   const fresh = words.filter((w) => !w.introduced && sel.graded.includes(w.word_id)).map((w) => w.word_id);
   const [, ins] = await Promise.all([
     fresh.length
@@ -302,8 +306,7 @@ async function submit(studentId: string, assignmentId: string): Promise<SubmitRe
   }
   const t = now();
   const late = daysLate(vnDate(m.deadline_at), t);
-  const score = scoreForDaysLate(late);
-  if (score === null) throw new HttpError(409, 'abandoned', 'Bài này đã quá 7 ngày, không nộp được nữa');
+  const score = scoreForDaysLate(late); // sàn 0; không còn "Bỏ bài"
   const ws = weekStart(m.date);
   const pwReason = `perfect_week:${ws}`;
   // Ghi nộp bài trước, rồi đọc song song những thứ cần cho tuần hoàn hảo và huy hiệu

@@ -88,11 +88,11 @@ create table if not exists assignments (
   student_id     uuid not null references students(id) on delete cascade,
   milestone_id   uuid not null references milestones(id) on delete cascade,
   status         text not null default 'locked'
-                 check (status in ('locked','open','submitted','owing','abandoned','off')),
+                 check (status in ('locked','open','submitted','owing','off')),
   started_at     timestamptz,
   submitted_at   timestamptz,
   days_late      int,                            -- chỉ có khi submitted
-  score_pct      int,                            -- 100..30, 0 khi abandoned
+  score_pct      int,                            -- 100..0 (10% trừ mỗi ngày trễ, sàn 0, không còn "Bỏ bài")
   required_count int,                            -- số câu bắt buộc, chốt khi start
   answered_count int not null default 0,
   word_ids       uuid[] not null default '{}',   -- danh sách từ chốt lúc start

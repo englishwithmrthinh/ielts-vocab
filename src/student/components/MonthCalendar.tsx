@@ -1,5 +1,5 @@
 // Lịch tháng tô màu mốc — dùng ở trang Tiến độ và trang phụ huynh.
-// Màu theo quy ước chung: 100 xanh · 50–90 vàng · 30–40 cam · nợ/bỏ đỏ · nghỉ xám.
+// Màu theo quy ước chung: 100 xanh · 50–90 vàng · 10–40 cam · nợ đỏ · nghỉ xám.
 import type { AssignmentStatus, ISODate, MonthKey } from '@shared/types';
 import { daysInMonth, isoWeekday } from '@shared/time';
 import { cx, toneForPct } from './ui';
@@ -15,7 +15,7 @@ type Tone = 'ok' | 'mid' | 'low' | 'bad' | 'off' | 'pending';
 
 export function cellTone(c: CalendarCell): Tone {
   if (c.status === 'off') return 'off';
-  if (c.status === 'owing' || c.status === 'abandoned') return 'bad';
+  if (c.status === 'owing') return 'bad';
   if (c.status === 'submitted') return toneForPct(c.score_pct) as Tone;
   return 'pending'; // locked / open: chưa đến hạn
 }
@@ -32,7 +32,6 @@ const DOT: Record<Tone, string> = {
 
 export function cellLabel(c: CalendarCell): string {
   if (c.status === 'off') return 'Nghỉ';
-  if (c.status === 'abandoned') return 'Bỏ bài';
   if (c.status === 'owing') return 'Đang nợ';
   if (c.status === 'submitted') return c.days_late ? `${c.score_pct}% (trễ ${c.days_late} ngày)` : `${c.score_pct}% đúng hạn`;
   return c.status === 'open' ? 'Đang mở' : 'Chưa mở';
@@ -87,8 +86,8 @@ export function CalendarLegend() {
   const items: [Tone, string][] = [
     ['ok', 'Đúng hạn'],
     ['mid', 'Trễ 1–5 ngày'],
-    ['low', 'Trễ 6–7 ngày'],
-    ['bad', 'Nợ / Bỏ'],
+    ['low', 'Trễ 6+ ngày'],
+    ['bad', 'Đang nợ'],
     ['off', 'Nghỉ'],
     ['pending', 'Sắp tới'],
   ];

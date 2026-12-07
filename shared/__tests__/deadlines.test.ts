@@ -31,9 +31,9 @@ describe('gia hạn riêng', () => {
     expect(withExtension(later, '2026-11-07T16:59:59Z').deadline_at).toBe('2026-11-10T16:59:59Z');
   });
 
-  it('bài đã quá 7 ngày (bỏ bài) được gia hạn thì mở lại', () => {
+  it('bài đã trễ nhiều ngày vẫn là nợ (không còn "abandoned"); gia hạn thì mở lại', () => {
     const now = '2026-11-12T03:00:00Z';
-    expect(unsubmittedStatus(m, now)).toBe('abandoned');
+    expect(unsubmittedStatus(m, now)).toBe('owing');
     expect(unsubmittedStatus(withExtension(m, '2026-11-13T16:59:59Z'), now)).toBe('open');
   });
 });

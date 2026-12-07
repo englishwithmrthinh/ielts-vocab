@@ -11,7 +11,6 @@ const ST: Record<LessonDeadlineStudent['status'], { label: string; tone: 'slate'
   doing: { label: 'Đang làm', tone: 'blue' },
   not_started: { label: 'Chưa làm', tone: 'slate' },
   owing: { label: 'Đang nợ', tone: 'red' },
-  abandoned: { label: 'Bỏ bài', tone: 'red' },
   off: { label: 'Nghỉ', tone: 'slate' },
 };
 
@@ -103,7 +102,7 @@ export function LessonDeadlinePanel({ lessonId, onChanged }: { lessonId: string;
       </div>
       <p className="text-slate-700">
         <b>{c.submitted}</b> đã nộp · <b>{c.doing}</b> đang làm · <b>{c.notStarted}</b> chưa làm ·{' '}
-        <b className={c.owing ? 'text-red-700' : ''}>{c.owing}</b> đang nợ{c.abandoned ? <> · <b className="text-red-700">{c.abandoned}</b> bỏ bài</> : null}
+        <b className={c.owing ? 'text-red-700' : ''}>{c.owing}</b> đang nợ
         <span className="text-slate-400"> / {c.total} học sinh</span>
       </p>
       {data.spillCount > 0 && (
@@ -135,7 +134,7 @@ export function LessonDeadlinePanel({ lessonId, onChanged }: { lessonId: string;
               <input type="checkbox" checked={allOn} onChange={() => setSel((p) => { const n = new Set(p); shown.forEach((s) => (allOn ? n.delete(s.id) : n.add(s.id))); return n; })} />
               <span>Chọn tất cả</span>
             </label>
-            <button type="button" className="text-xs text-teal-800 underline" onClick={() => setSel(new Set(shown.filter((s) => s.status === 'owing' || s.status === 'abandoned').map((s) => s.id)))}>Chỉ em đang nợ</button>
+            <button type="button" className="text-xs text-teal-800 underline" onClick={() => setSel(new Set(shown.filter((s) => s.status === 'owing').map((s) => s.id)))}>Chỉ em đang nợ</button>
             {classes.length > 1 && (
               <select value={cls} onChange={(e) => setCls(e.target.value)} className={selectCls}>
                 <option value="">Mọi lớp</option>

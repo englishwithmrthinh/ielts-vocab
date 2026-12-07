@@ -3,10 +3,12 @@
  *
  * - graded: từ đến hạn (due_idx <= idx của bài), quá hạn lâu nhất trước, rồi hộp thấp trước.
  *   Tối đa ASSIGNMENT_LIMITS.maxRequired. Phần dư = "Làm tiếp" (extra).
- * - Bài có ít hơn minRequired từ đến hạn: bù bằng câu ôn (filler) các từ hộp thấp nhất,
- *   KHÔNG đổi hộp.
+ * - Bài có ít hơn minRequired từ đến hạn: bù bằng câu ôn (filler) các từ ĐÃ HỌC
+ *   (introduced = true), ưu tiên LÂU CHƯA ÔN nhất, rồi hộp thấp.
+ *   KHÔNG đổi hộp. Không đụng từ chưa học (introduced = false) để tránh lặp 15 từ
+ *   mới ở nhiều bài liên tiếp (lỗi phát hiện 18/11, xem mục 9 tài liệu bàn giao).
  */
-import type { Box, UUID } from './types';
+import type { Box, ISODateTime, UUID } from './types';
 import { ASSIGNMENT_LIMITS } from './question-config';
 
 export interface StudentWordLite {
@@ -15,6 +17,8 @@ export interface StudentWordLite {
   due_idx: number;
   introduced: boolean;
   typed_ok: boolean;
+  /** Lần cuối trả lời (bất kỳ mode) — dùng để xoay vòng câu bù. null = chưa trả lời. */
+  last_answered_at?: ISODateTime | null;
 }
 
 export interface WordSelection {
@@ -37,14 +41,20 @@ export function selectWords(words: StudentWordLite[], idx: number): WordSelectio
   return { graded, extra, filler: fillerWords(words, graded, idx) };
 }
 
-/** Câu ôn bù cho đủ minRequired: từ chưa đến hạn, hộp thấp nhất trước */
+/** Câu ôn bù cho đủ minRequired. Chỉ lấy từ ĐÃ HỌC, lâu chưa ôn nhất trước. */
 export function fillerWords(words: StudentWordLite[], exclude: UUID[], _idx: number): UUID[] {
   const need = ASSIGNMENT_LIMITS.minRequired - exclude.length;
   if (need <= 0) return [];
   const skip = new Set(exclude);
-  return words
-    .filter((w) => !skip.has(w.word_id))
-    .sort((a, b) => a.box - b.box || a.due_idx - b.due_idx || (a.word_id < b.word_id ? -1 : 1))
-    .slice(0, need)
-    .map((w) => w.word_id);
+  const pool = words.filter((w) => !skip.has(w.word_id) && w.introduced);
+  pool.sort((a, b) => {
+    // null last_answered_at (không nên xảy ra khi introduced=true) đẩy lên đầu
+    const at = a.last_answered_at ?? '';
+    const bt = b.last_answered_at ?? '';
+    return at.localeCompare(bt)
+      || a.box - b.box
+      || a.due_idx - b.due_idx
+      || (a.word_id < b.word_id ? -1 : 1);
+  });
+  return pool.slice(0, need).map((w) => w.word_id);
 }

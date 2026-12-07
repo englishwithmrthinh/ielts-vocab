@@ -111,7 +111,7 @@ async function studentCalendar(code: string, month: string, now: string): Promis
   const cls = (clR.data as { name: string } | null)?.name ?? 'Chưa xếp lớp';
   const vnDM = (iso: string) => { const d = new Date(Date.parse(iso) + 7 * 3600_000).toISOString(); return `${d.slice(8, 10)}/${d.slice(5, 7)}`; };
   const vnHM = (iso: string) => new Date(Date.parse(iso) + 7 * 3600_000).toISOString().slice(11, 16);
-  const cnt = { ok: 0, late: 0, owing: 0, ab: 0, open: 0 };
+  const cnt = { ok: 0, late: 0, owing: 0, open: 0 };
   const cell = new Map<string, { cls: string; title: string; sub: string }>();
   for (const m of ms) {
     if (m.is_off) { cell.set(m.date, { cls: 'off', title: 'Nghỉ', sub: '' }); continue; }
@@ -128,7 +128,6 @@ async function studentCalendar(code: string, month: string, now: string): Promis
     if (s === 'locked') cell.set(m.date, { cls: '', title: 'Chưa mở', sub: `hạn ${vnDM(m.deadline_at)} ${vnHM(m.deadline_at)}` });
     else if (s === 'open') { cnt.open++; cell.set(m.date, { cls: 'open', title: a ? 'Đang làm' : 'Chưa làm', sub: `${prog} · hạn ${vnHM(m.deadline_at)}` }); }
     else if (s === 'owing') { cnt.owing++; cell.set(m.date, { cls: 'bad', title: `Nợ · trễ ${daysLate(vnDate(m.deadline_at), now)} ngày`, sub: prog }); }
-    else if (s === 'abandoned') { cnt.ab++; cell.set(m.date, { cls: 'bad', title: 'Bỏ bài', sub: 'quá 7 ngày không nộp' }); }
   }
   // Lưới lịch Thứ 2 → CN
   const first = `${month}-01`;
@@ -157,7 +156,7 @@ td{background:var(--card);border:1px solid var(--line);border-radius:10px;vertic
 .nav a{color:var(--teal);font-weight:600}
 </style></head><body><header><div><a href="/bao-cao-lop?m=${month}">← Bảng báo cáo lớp</a></div><h1>${e(st.name)}</h1><div>${e(st.code)} · ${e(cls)}</div></header>
 <div class="wrap"><p class="nav"><a href="?hs=${encodeURIComponent(st.code)}&m=${prev}">‹ Tháng trước</a> &nbsp; <b>Tháng ${month.slice(5)}/${month.slice(0, 4)}</b> &nbsp; <a href="?hs=${encodeURIComponent(st.code)}&m=${nextMonth(month)}">Tháng sau ›</a></p>
-<div class="sum"><span>✓ Đúng hạn: <b>${cnt.ok}</b></span><span>Trễ: <b>${cnt.late}</b></span><span>Đang mở: <b>${cnt.open}</b></span><span>Đang nợ: <b>${cnt.owing}</b></span><span>Bỏ bài: <b>${cnt.ab}</b></span></div>
+<div class="sum"><span>✓ Đúng hạn: <b>${cnt.ok}</b></span><span>Trễ: <b>${cnt.late}</b></span><span>Đang mở: <b>${cnt.open}</b></span><span>Đang nợ: <b>${cnt.owing}</b></span></div>
 <table><thead><tr><th>T2</th><th>T3</th><th>T4</th><th>T5</th><th>T6</th><th>T7</th><th>CN</th></tr></thead>
 <tbody>${weeks.map((w) => `<tr>${w.map(td).join('')}</tr>`).join('')}</tbody></table></div></body></html>`;
   return new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
@@ -206,7 +205,7 @@ async function base() {
 }
 
 const STATUS_VI: Record<AssignmentStatus, string> = {
-  submitted: 'Đã nộp', open: 'Đang mở', owing: 'Đang nợ', abandoned: 'Bỏ bài', locked: 'Chưa mở', off: 'Nghỉ',
+  submitted: 'Đã nộp', open: 'Đang mở', owing: 'Đang nợ', locked: 'Chưa mở', off: 'Nghỉ',
 };
 
 function cellText(st: AssignmentStatus | null, a: Assignment | undefined): string {
@@ -284,11 +283,11 @@ async function thang(now: string, month: string) {
       .gte('created_at', from).lt('created_at', to).range(f, t));
   const rows: (string | number | null)[][] = [[
     'Lớp', 'Mã', 'Tên', ...ms.map((m) => `${KIND[m.kind]} ${m.date.slice(8)}/${m.date.slice(5, 7)}`),
-    'Đã nộp', 'Đúng hạn', 'Trễ', 'Bỏ', 'Đang nợ', 'Chuyên cần %', 'Đúng %',
+    'Đã nộp', 'Đúng hạn', 'Trễ', 'Đang nợ', 'Chuyên cần %', 'Đúng %',
   ]];
   for (const s of students) {
     const cells: string[] = [];
-    let sub = 0, onTime = 0, late = 0, ab = 0, owing = 0, total = 0, scoreSum = 0;
+    let sub = 0, onTime = 0, late = 0, owing = 0, total = 0, scoreSum = 0;
     for (const m of ms) {
       const st = statusOf(s, m, now);
       const a = byKey.get(`${s.id}|${m.id}`);
@@ -296,12 +295,11 @@ async function thang(now: string, month: string) {
       if (!st || st === 'off' || st === 'locked' || st === 'open') continue;
       total++;
       if (st === 'submitted') { sub++; scoreSum += a?.score_pct ?? 0; if (a?.days_late) late++; else onTime++; }
-      if (st === 'abandoned') ab++;
       if (st === 'owing') owing++;
     }
     const mine = ans.filter((x) => x.student_id === s.id);
     rows.push([
-      s.cls, s.code, s.name, ...cells, sub, onTime, late, ab, owing,
+      s.cls, s.code, s.name, ...cells, sub, onTime, late, owing,
       total ? Math.round(scoreSum / total) : '',
       mine.length ? Math.round((100 * mine.filter((x) => x.correct).length) / mine.length) : '',
     ]);

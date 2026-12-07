@@ -23,7 +23,7 @@ export default function StudentsPage() {
   const filter = params.get('lop') ?? 'all'; // all | none | <class id>
   const [moveTo, setMoveTo] = useState('');
   const [addClassId, setAddClassId] = useState('');
-  const [owing, setOwing] = useState<{ owing: Record<string, number>; abandoned: Record<string, number> }>({ owing: {}, abandoned: {} });
+  const [owing, setOwing] = useState<{ owing: Record<string, number> }>({ owing: {} });
   const detailId = params.get('hs');
   const openDetail = (id: string | null) => {
     const next = new URLSearchParams(params);
@@ -38,7 +38,7 @@ export default function StudentsPage() {
     }, setError);
   useEffect(() => {
     load();
-    adminApi.studentOwing().then(setOwing, () => undefined);
+    adminApi.studentOwing().then((r) => setOwing({ owing: r.owing }), () => undefined);
   }, []);
   useEffect(() => {
     setSelected(new Set());
@@ -282,7 +282,6 @@ export default function StudentsPage() {
                           {s.name}
                         </button>
                         {(owing.owing[s.id] ?? 0) > 0 && <Badge tone="red">Nợ {owing.owing[s.id]}</Badge>}
-                        {(owing.abandoned[s.id] ?? 0) > 0 && <Badge>Bỏ {owing.abandoned[s.id]}</Badge>}
                       </span>
                     )}
                   </div>
