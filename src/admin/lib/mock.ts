@@ -2,9 +2,9 @@
  * Máy chủ giả cho chế độ demo (?demo=1). Dữ liệu chỉ sống trong bộ nhớ tab,
  * tải lại trang là về ban đầu. Không dùng ở bản thật.
  */
-import type { AdminFlagsResponse, AdminReportsResponse, AdminSuggestionsResponse, Class, Lesson, Milestone, MonthlyStats, Student, Word } from '@shared/types';
+import type { AdminFlagsResponse, AdminReportsResponse, AdminSuggestionsResponse, Class, Lesson, Milestone, MonthlyStats, Pause, Student, Word } from '@shared/types';
 import { assignIdx, milestonesOfMonth } from '@shared/milestones';
-import { vnDate } from '@shared/time';
+import { addDays, vnDate } from '@shared/time';
 import { ApiCallError } from '../../lib/api';
 import type { LessonDetail, LessonSummary, StudentCard } from './adminApi';
 
@@ -49,6 +49,7 @@ const state = {
     created_at: '2026-11-01T02:00:00Z',
   })),
   milestones: [] as Milestone[],
+  pauses: [] as Pause[],
   lessons: [
     { id: 'l2', number: 24, taught_on: '2026-11-04', status: 'review', published_at: null, created_at: '2026-11-04T12:00:00Z', word_count: 18, student_count: 6, class_ids: ['c1'], due_milestone_id: 'demo-m-l2', due: { date: '2026-11-10', kind: 'tue', deadline_at: '2026-11-10T16:59:59.000Z' }, class_names: ['IELTS Foundation T3-T6'], unassigned_count: 0 },
     { id: 'l1', number: 23, title: 'Environment', taught_on: '2026-11-02', status: 'published', published_at: '2026-11-02T14:00:00Z', created_at: '2026-11-02T12:00:00Z', word_count: 20, student_count: 11, class_ids: ['c2', 'c1'], submitted_count: 8, owing_count: 3, overdue: true, due_milestone_id: 'demo-m-l1', due: { date: '2026-11-06', kind: 'fri', deadline_at: '2026-11-06T16:59:59.000Z' }, class_names: ['IELTS 5.0 Cuối tuần', 'IELTS Foundation T3-T6'], unassigned_count: 1 },
@@ -263,6 +264,24 @@ export async function mockApi<T>(method: string, path: string, body?: unknown): 
     const ids = b.studentIds as string[];
     state.students.forEach((s) => { if (ids.includes(s.id)) s.class_id = (b.classId as string | null) ?? null; });
     return ok({ moved: ids.length });
+  }
+  if (route === 'GET /api/admin/pauses') return ok({ pauses: [...state.pauses], ready: true });
+  if (route === 'POST /api/admin/pauses') {
+    const ids = b.scope === 'all' ? [null] : (b.ids as string[]);
+    ids.forEach((id, i) => state.pauses.push({
+      id: `p${Date.now()}-${i}`, class_id: b.scope === 'classes' ? id : null, student_id: b.scope === 'students' ? id : null,
+      from_date: b.from as string, to_date: (b.to as string | null) || null, note: (b.note as string) || null, created_at: new Date().toISOString(),
+    }));
+    return ok({ created: ids.length });
+  }
+  if (route === 'POST /api/admin/pauses/update') {
+    state.pauses.find((p) => p.id === b.id)!.to_date = (b.to as string | null) || null;
+    return ok({ ok: true });
+  }
+  if (route === 'POST /api/admin/pauses/end') {
+    const t = vnDate(new Date());
+    state.pauses = state.pauses.flatMap((p) => (p.id !== b.id ? [p] : p.from_date >= t ? [] : [{ ...p, to_date: addDays(t, -1) }]));
+    return ok({ ok: true });
   }
   if (route === 'GET /api/admin/milestones') {
     const month = url.searchParams.get('month')!;

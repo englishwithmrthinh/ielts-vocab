@@ -2,10 +2,11 @@
  * Tổng quan hôm nay — phần tính toán thuần (không đụng database), dùng ở admin-overview.ts.
  * Trạng thái bài tính bằng shared/lateness.ts (cùng cách với sheet.ts của sếp).
  */
-import type { Assignment, Milestone } from '../../../shared/types';
+import type { Assignment, Milestone, Pause } from '../../../shared/types';
 import { daysLate, scoreIfSubmittedAt, unsubmittedStatus } from '../../../shared/lateness';
 import { vnDate } from '../../../shared/time';
 import { extKey, withExtension, type ExtensionMap } from '../../../shared/deadlines';
+import { pausedOn, pausesFor, withPauses } from '../../../shared/pauses';
 import { beforeFirst, type FirstIdxMap } from '../../../shared/first-due';
 
 export interface AdminOverview {
@@ -16,6 +17,8 @@ export interface AdminOverview {
     studentId: string; code: string; name: string; classId: string | null;
     count: number; oldestDate: string; daysLate: number; pctNow: number; pctTomorrow: number;
   }[];
+  /** Số em hôm nay đang tạm dừng (không đếm vào bài hôm nay, không nằm trong danh sách nợ) */
+  pausedCount?: number;
   lessons: { draft: number; processing: number; review: number };
   suggestionsPending: number;
   flagsTotal: number;
@@ -29,7 +32,8 @@ export function buildOverview(
   ext: ExtensionMap = new Map(),
   /** Mốc đầu tiên từng em (bỏ trống = không lọc, như trước) */
   first?: FirstIdxMap,
-): Pick<AdminOverview, 'milestone' | 'today' | 'owing'> {
+  pauses: Pause[] = [],
+): Pick<AdminOverview, 'milestone' | 'today' | 'owing' | 'pausedCount'> {
   const byKey = new Map(assignments.map((a) => [`${a.student_id}|${a.milestone_id}`, a]));
   const t = Date.parse(now);
   const live = milestones.filter((m) => !m.is_off).sort((a, b) => a.date.localeCompare(b.date));
@@ -40,17 +44,20 @@ export function buildOverview(
   const owing: AdminOverview['owing'] = [];
   const tomorrow = new Date(t + 24 * 3600 * 1000).toISOString();
 
+  let pausedCount = 0;
   for (const s of students) {
+    const mine0 = pausesFor(s, pauses);
+    if (pausedOn(mine0, vnDate(now))) { pausedCount++; continue; } // đang dừng: không nhắc nợ
     const joined = Date.parse(s.created_at);
     const notYet = (m: Milestone) => !!first && beforeFirst(m, first.get(s.id)); // chưa có từ thì chưa có bài
-    if (cur && Date.parse(cur.deadline_at) >= joined && !notYet(cur)) {
+    if (cur && Date.parse(cur.deadline_at) >= joined && !notYet(cur) && !withPauses(cur, mine0, now).is_off) {
       today.total++;
       const a = byKey.get(`${s.id}|${cur.id}`);
       if (a?.status === 'submitted') today.submitted++;
       else if (a && a.answered_count > 0) today.doing++;
       else today.notStarted++;
     }
-    const mine = live.map((m) => withExtension(m, ext.get(extKey(s.id, m.id))))
+    const mine = live.map((m) => withPauses(withExtension(m, ext.get(extKey(s.id, m.id))), mine0, now))
       .filter((m) => !notYet(m) && Date.parse(m.deadline_at) >= joined && byKey.get(`${s.id}|${m.id}`)?.status !== 'submitted' && unsubmittedStatus(m, now) === 'owing');
     if (mine.length) {
       const oldest = mine[0]!;
@@ -66,5 +73,6 @@ export function buildOverview(
     milestone: cur ? { id: cur.id, date: cur.date, kind: cur.kind, deadlineAt: cur.deadline_at, open: t <= Date.parse(cur.deadline_at) } : null,
     today,
     owing,
+    pausedCount,
   };
 }

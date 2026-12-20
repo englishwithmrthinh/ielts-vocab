@@ -174,14 +174,20 @@ function DoingNow({ data, today }: { data: HomeResponse; today: string }) {
   const reason = blockedReason(data.assignments);
   return (
     <section id="dang-lam" className="self-start rounded-[var(--radius-card)] bg-highlight p-4 ring-1 ring-highlight-line">
-      <SectionTitle aside={data.nextDeadlineAt ? `Còn ${countdown(data.nextDeadlineAt, now)} · hạn ${dowShort(vnDate(data.nextDeadlineAt))}` : undefined}>
-        Đang làm
+      <SectionTitle aside={data.nextDeadlineAt && !data.paused ? `Còn ${countdown(data.nextDeadlineAt, now)} · hạn ${dowShort(vnDate(data.nextDeadlineAt))}` : undefined}>
+        {data.paused ? 'Đang tạm nghỉ' : 'Đang làm'}
       </SectionTitle>
+      {data.paused && (
+        <p className="mb-3 rounded-xl bg-surface px-3 py-2.5 text-sm text-ink-2 ring-1 ring-line">
+          {data.paused.until ? `Lớp tạm nghỉ đến hết ${ddmm(data.paused.until)}.` : 'Lớp đang tạm nghỉ, thầy sẽ báo ngày học lại.'} Không có bài mới
+          {data.assignments.length > 0 ? ', bài còn nợ không bị trừ thêm điểm trong lúc nghỉ.' : '.'}
+        </p>
+      )}
       {data.assignments.length === 0 ? (
         <div className="flex items-center gap-4">
           <Spot src={ART.emptyShelf} className="w-24 shrink-0" />
           <div>
-            <p className="text-sm text-ink-2">{COPY.home.no_assignment}</p>
+            <p className="text-sm text-ink-2">{data.paused ? 'Muốn nhớ từ lâu hơn thì luyện thêm vài phút nhé.' : COPY.home.no_assignment}</p>
             <Button variant="accent" className="mt-3" onClick={() => nav('/hoc/luyen-them')}>
               Luyện thêm
             </Button>

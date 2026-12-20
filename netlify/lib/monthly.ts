@@ -9,7 +9,9 @@ import type { AssignmentStatus, BadgeCode, Milestone, MonthlyStats } from '../..
 import { PASS_BOX } from '../../shared/types';
 import { unsubmittedStatus } from '../../shared/lateness';
 import { extKey, withExtension } from '../../shared/deadlines';
+import { pausesFor, withPauses } from '../../shared/pauses';
 import { loadExtensions } from './extensions';
+import { loadPauses } from './pauses';
 import { beforeFirst } from '../../shared/first-due';
 import { loadFirstIdx } from './first-due';
 import { addDays, nextMonth, vnStartOfDay, weekStart } from '../../shared/time';
@@ -29,15 +31,15 @@ async function all<T>(q: (from: number, to: number) => PromiseLike<{ data: T[] |
   }
 }
 
-interface Stu { id: string; name: string; created_at: string }
+interface Stu { id: string; name: string; created_at: string; class_id: string | null }
 interface Asg { student_id: string; milestone_id: string; status: string; days_late: number | null; score_pct: number | null }
 
 /** Tính MonthlyStats cho mọi học sinh đang hoạt động (đọc theo lô, không gọi từng em) */
 export async function computeMonth(month: string, now: string, isDraft: boolean): Promise<Map<string, { student: Stu; stats: MonthlyStats; badges: BadgeCode[] }>> {
   const from = vnStartOfDay(`${month}-01`);
   const to = vnStartOfDay(`${nextMonth(month)}-01`);
-  const [stR, msR, as, sws, ans, passEv, ext, first] = await Promise.all([
-    db().from('students').select('id,name,created_at').eq('active', true),
+  const [stR, msR, as, sws, ans, passEv, ext, first, pauses] = await Promise.all([
+    db().from('students').select('id,name,created_at,class_id').eq('active', true),
     db().from('milestones').select('*').eq('month', month).order('date'),
     all<Asg>((f, t) => db().from('assignments').select('student_id,milestone_id,status,days_late,score_pct').range(f, t)),
     all<{ student_id: string; box: number; assigned_at: string }>((f, t) =>
@@ -50,6 +52,7 @@ export async function computeMonth(month: string, now: string, isDraft: boolean)
         .lt('created_at', to).order('created_at').range(f, t)),
     loadExtensions(),
     loadFirstIdx(),
+    loadPauses(),
   ]);
   const students = must(stR) as Stu[];
   const ms = must(msR) as Milestone[];
@@ -64,11 +67,13 @@ export async function computeMonth(month: string, now: string, isDraft: boolean)
     const cells: MonthlyStats['cells'] = [];
     let total = 0, submitted = 0, onTime = 0, late = 0, owing = 0, daysLateSum = 0, scoreSum = 0;
     let sundays = 0, sundaysOk = 0;
+    const myPauses = pausesFor(s, pauses);
     for (const m0 of ms) {
-      const m = withExtension(m0, ext.get(extKey(s.id, m0.id))); // gia hạn riêng
+      const a = asBy.get(`${s.id}|${m0.id}`);
+      const m1 = withExtension(m0, ext.get(extKey(s.id, m0.id))); // gia hạn riêng
+      const m = a?.status === 'submitted' ? m1 : withPauses(m1, myPauses, now); // tạm dừng → 'off'
       if (!m.is_off && Date.parse(m.deadline_at) < Date.parse(s.created_at)) continue; // trước khi vào lớp
       if (beforeFirst(m, first.get(s.id))) continue; // chưa có từ thì chưa có bài
-      const a = asBy.get(`${s.id}|${m.id}`);
       const st: AssignmentStatus = m.is_off ? 'off' : a?.status === 'submitted' ? 'submitted' : unsubmittedStatus(m, now);
       cells.push({ milestone_date: m.date, kind: m.kind, status: st, score_pct: a?.score_pct ?? null, days_late: a?.days_late ?? null });
       if (st === 'off' || st === 'locked' || st === 'open') continue;

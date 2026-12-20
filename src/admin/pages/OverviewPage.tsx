@@ -46,7 +46,7 @@ export default function OverviewPage() {
       ) : (
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Tile label={m ? `Bài ${KIND[m.kind] ?? ''} ${dmy(m.date)}` : 'Chưa có mốc'} value={t ? `${t.submitted}/${t.total}` : '—'} note={t ? `đã nộp · ${t.doing} đang làm · ${t.notStarted} chưa làm` : ''} tone="teal" />
+            <Tile label={m ? `Bài ${KIND[m.kind] ?? ''} ${dmy(m.date)}` : 'Chưa có mốc'} value={t ? `${t.submitted}/${t.total}` : '—'} note={t ? `đã nộp · ${t.doing} đang làm · ${t.notStarted} chưa làm${data?.pausedCount ? ` · ${data.pausedCount} tạm dừng` : ''}` : ''} tone="teal" />
             <Tile label="Đang nợ bài" value={String(data.owing.length)} note="học sinh" tone={data.owing.length ? 'red' : 'teal'} />
             <Tile label="Bộ từ chờ xử lý" value={String(data.lessons.draft + data.lessons.review)} note={`${data.lessons.draft} nháp · ${data.lessons.review} chờ duyệt${data.lessons.processing ? ` · ${data.lessons.processing} đang tạo audio` : ''}`} to="/admin/bo-tu" />
             <Tile label="Đề xuất / báo lỗi" value={`${data.suggestionsPending} / ${data.flagsTotal}`} note="từ HS đề xuất · câu báo lỗi" to="/admin/de-xuat" />

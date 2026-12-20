@@ -18,6 +18,8 @@ import { requireAdmin } from '../lib/auth';
 import { errorResponse, HttpError, json, readJson } from '../lib/http';
 import { allRows, db, must } from '../lib/supabase';
 import { loadExtensions } from '../lib/extensions';
+import { pausesFor, withPauses } from '../../shared/pauses';
+import { loadPauses } from '../lib/pauses';
 import { loadFirstIdx } from '../lib/first-due';
 import { extKey, withExtension } from '../../shared/deadlines';
 import { beforeFirst } from '../../shared/first-due';
@@ -37,7 +39,7 @@ async function findExisting(items: { word: string; pos: string }[]): Promise<Map
 async function listLessons() {
   const now = new Date().toISOString();
   // Không giới hạn số bộ; đọc theo trang để không bị cắt ở 1000 dòng
-  const [lessons, words, att, stuR, clsR, ext] = await Promise.all([
+  const [lessons, words, att, stuR, clsR, ext, pauses] = await Promise.all([
     allRows((f, t) => db().from('lessons').select('id,number,taught_on,status,published_at,created_at,title,due_milestone_id,dm:milestones(date,kind,deadline_at,opens_at,idx,is_off)')
       .order('taught_on', { ascending: false }).order('number', { ascending: false }).range(f, t)) as unknown as Promise<(Pick<Lesson, 'id' | 'number' | 'taught_on' | 'status' | 'published_at' | 'created_at'> & {
         title: string | null; due_milestone_id: string | null;
@@ -48,6 +50,7 @@ async function listLessons() {
     db().from('students').select('id,class_id,active'),
     db().from('classes').select('id,name'),
     loadExtensions(),
+    loadPauses(),
   ]);
   const wordCount = new Map<string, number>();
   for (const w of words) wordCount.set(w.lesson_id, (wordCount.get(w.lesson_id) ?? 0) + 1);
@@ -86,7 +89,8 @@ async function listLessons() {
         for (const sid of sids) {
           if (submitted.has(`${sid}|${m.id}`)) { submittedCount++; continue; }
           if (beforeFirst(m, first.get(sid))) continue;
-          const st = unsubmittedStatus(withExtension(m, ext.get(extKey(sid, m.id))), now);
+          const mine = pausesFor({ id: sid, class_id: classOf.get(sid) ?? null }, pauses);
+          const st = unsubmittedStatus(withPauses(withExtension(m, ext.get(extKey(sid, m.id))), mine, now), now);
           if (st === 'owing') owingCount++;
         }
       }
