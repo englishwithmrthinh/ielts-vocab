@@ -299,6 +299,18 @@ export interface AssignmentCard {
   progress: { done: number; required: number | null };
 }
 
+/** Một đợt tạm dừng (bảng pauses). class_id và student_id cùng null = cả trung tâm. */
+export interface Pause {
+  id: UUID;
+  class_id: UUID | null;
+  student_id: UUID | null;
+  from_date: ISODate;
+  /** Ngày cuối còn dừng; null = đến khi thầy mở lại */
+  to_date: ISODate | null;
+  note: string | null;
+  created_at: ISODateTime;
+}
+
 export interface HomeResponse {
   student: { name: string; code: string };
   /** Theo thứ tự ưu tiên: bài nợ cũ nhất trước */
@@ -309,6 +321,8 @@ export interface HomeResponse {
   xpTotal: number;
   xpThisWeek: number;
   canPractice: boolean;
+  /** Đang tạm dừng (nghỉ Tết…). until = ngày nghỉ cuối, null = chưa hẹn */
+  paused?: { until: ISODate | null } | null;
 }
 
 export interface PreviewResponse { cards: WordCard[] }

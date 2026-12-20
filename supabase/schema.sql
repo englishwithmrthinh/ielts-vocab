@@ -249,3 +249,17 @@ create table if not exists deadline_extensions (
 );
 create index if not exists deadline_extensions_milestone_idx on deadline_extensions (milestone_id);
 alter table deadline_extensions enable row level security;
+
+-- ---------- Tạm dừng lớp / học sinh (migration 007) ----------
+create table if not exists pauses (
+  id         uuid primary key default gen_random_uuid(),
+  class_id   uuid references classes(id) on delete cascade,
+  student_id uuid references students(id) on delete cascade,
+  from_date  date not null,
+  to_date    date,
+  note       text,
+  created_at timestamptz not null default now(),
+  check (class_id is null or student_id is null),
+  check (to_date is null or to_date >= from_date)
+);
+alter table pauses enable row level security; -- chỉ server (service key) đọc/ghi

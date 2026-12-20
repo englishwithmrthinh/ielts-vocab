@@ -20,6 +20,8 @@ import { vnDate } from '../../shared/time';
 import type { LessonDeadline, LessonDeadlineStudent } from '../../src/admin/lib/adminApi';
 import { requireAdmin } from '../lib/auth';
 import { loadExtensions, missingTable } from '../lib/extensions';
+import { pausesFor, withPauses } from '../../shared/pauses';
+import { loadPauses } from '../lib/pauses';
 import { errorResponse, HttpError, json, readJson } from '../lib/http';
 import { parseVnDeadline, setMilestoneDeadline } from '../lib/milestones-db';
 import { db, must } from '../lib/supabase';
@@ -77,7 +79,7 @@ async function getDeadline(id: string): Promise<LessonDeadline> {
   base.daysOverdue = base.state === 'overdue' ? daysLate(vnDate(m.deadline_at), now) : 0;
   if (!c.studentIds.length) return base;
 
-  const [stR, clR, asR, swR, extProbe] = await Promise.all([
+  const [stR, clR, asR, swR, extProbe, pauses] = await Promise.all([
     db().from('students').select('id,code,name,class_id,active,created_at').in('id', c.studentIds),
     db().from('classes').select('id,name'),
     db().from('assignments').select('*').eq('milestone_id', m.id).in('student_id', c.studentIds),
@@ -85,6 +87,7 @@ async function getDeadline(id: string): Promise<LessonDeadline> {
       ? db().from('student_words').select('student_id,word_id,last_answered_at').in('student_id', c.studentIds).in('word_id', c.wordIds).is('last_answered_at', null)
       : Promise.resolve({ data: [], error: null }),
     db().from('deadline_extensions').select('student_id').limit(1),
+    loadPauses(),
   ]);
   base.extensionsReady = !missingTable(extProbe.error as { code?: string; message?: string } | null);
   const ext = base.extensionsReady ? await loadExtensions({ studentIds: c.studentIds, milestoneIds: [m.id] }) : new Map<string, string>();
@@ -99,8 +102,9 @@ async function getDeadline(id: string): Promise<LessonDeadline> {
   const students: LessonDeadlineStudent[] = [];
   for (const s of must(stR) as { id: string; code: string; name: string; class_id: string | null; active: boolean; created_at: string }[]) {
     const own = ext.get(extKey(s.id, m.id)) ?? null;
-    const em = withExtension(m, own);
     const a = asBy.get(s.id);
+    const em0 = withExtension(m, own);
+    const em = a?.status === 'submitted' ? em0 : withPauses(em0, pausesFor(s, pauses), now);
     let status: LessonDeadlineStudent['status'];
     if (a?.status === 'submitted') status = 'submitted';
     else {
