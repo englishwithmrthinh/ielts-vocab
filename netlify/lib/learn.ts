@@ -1,10 +1,13 @@
 /** Truy vấn dùng chung cho các API làm bài của học sinh. */
-import type { Assignment, AssignmentStatus, Box, Milestone, WordCard, WordFamilyItem, PartOfSpeech } from '../../shared/types';
+import type { Assignment, AssignmentStatus, Box, ISODate, Milestone, Pause, WordCard, WordFamilyItem, PartOfSpeech } from '../../shared/types';
 import type { QuizWord } from '../../shared/questions';
 import type { StudentWordLite } from '../../shared/assignment';
 import { unsubmittedStatus } from '../../shared/lateness';
 import { extKey, withExtension } from '../../shared/deadlines';
 import { loadExtensions } from './extensions';
+import { pausedOn, pausesFor, withPauses } from '../../shared/pauses';
+import { vnDate } from '../../shared/time';
+import { loadPauses } from './pauses';
 import { beforeFirst } from '../../shared/first-due';
 import { loadFirstIdx } from './first-due';
 import { HttpError } from './http';
@@ -81,29 +84,38 @@ export interface StudentPlan {
   milestones: Milestone[];                     // mốc không nghỉ áp dụng cho học sinh, theo ngày tăng dần
   assignments: Map<string, Assignment>;        // milestone_id → bài
   status: Map<string, AssignmentStatus>;       // milestone_id → trạng thái hiện tại
+  pauses: Pause[];                             // các đợt tạm dừng áp dụng cho em này
+  paused: { until: ISODate | null } | null;    // hôm nay có đang dừng không
+  pausedIds: Set<string>;                      // mốc bị bỏ vì rơi vào đợt dừng
 }
 
 export async function loadPlan(studentId: string, now: string): Promise<StudentPlan> {
-  const [stR, msR, asR, ext, first] = await Promise.all([
-    db().from('students').select('created_at').eq('id', studentId).single(),
+  const [stR, msR, asR, ext, first, allPauses] = await Promise.all([
+    db().from('students').select('created_at,class_id').eq('id', studentId).single(),
     db().from('milestones').select('*').eq('is_off', false).order('date'),
     db().from('assignments').select('*').eq('student_id', studentId),
     loadExtensions({ studentIds: [studentId] }),
     loadFirstIdx([studentId]),
+    loadPauses(),
   ]);
-  const st = must(stR) as { created_at: string };
-  // Hạn riêng (gia hạn cho em này) thay hạn chung nếu muộn hơn
-  const ms = (must(msR) as Milestone[]).map((m) => withExtension(m, ext.get(extKey(studentId, m.id))))
-    .filter((m) => Date.parse(m.deadline_at) >= Date.parse(st.created_at))
-    .filter((m) => !beforeFirst(m, first.get(studentId))); // chưa có từ thì chưa có bài
+  const st = must(stR) as { created_at: string; class_id: string | null };
   const as = must(asR) as Assignment[];
   const assignments = new Map(as.map((a) => [a.milestone_id, a]));
+  const pauses = pausesFor({ id: studentId, class_id: st.class_id }, allPauses);
+  const pausedIds = new Set<string>();
+  // Hạn riêng (gia hạn cho em này) thay hạn chung nếu muộn hơn
+  const ms = (must(msR) as Milestone[]).map((m) => withExtension(m, ext.get(extKey(studentId, m.id))))
+    // Tạm dừng: mốc trong đợt dừng coi như nghỉ, ngày dừng không tính trễ. Bài đã nộp giữ nguyên.
+    .map((m) => (assignments.get(m.id)?.status === 'submitted' ? m : withPauses(m, pauses, now)))
+    .filter((m) => { if (m.is_off) pausedIds.add(m.id); return !m.is_off; })
+    .filter((m) => Date.parse(m.deadline_at) >= Date.parse(st.created_at))
+    .filter((m) => !beforeFirst(m, first.get(studentId))); // chưa có từ thì chưa có bài
   const status = new Map<string, AssignmentStatus>();
   for (const m of ms) {
     const a = assignments.get(m.id);
     status.set(m.id, a?.status === 'submitted' ? 'submitted' : unsubmittedStatus(m, now));
   }
-  return { createdAt: st.created_at, milestones: ms, assignments, status };
+  return { createdAt: st.created_at, milestones: ms, assignments, status, pauses, paused: pausedOn(pauses, vnDate(now)), pausedIds };
 }
 
 /** Bài đang nợ (cũ nhất trước) và bài đang mở */
@@ -129,12 +141,13 @@ export function streakOf(plan: StudentPlan): number {
 
 export async function getAssignment(studentId: string, id: string): Promise<{ a: Assignment; m: Milestone }> {
   const row = must(
-    await db().from('assignments').select('*, m:milestones(*)').eq('id', id).eq('student_id', studentId).maybeSingle(),
-  ) as (Assignment & { m: Milestone }) | null;
+    await db().from('assignments').select('*, m:milestones(*), s:students(class_id)').eq('id', id).eq('student_id', studentId).maybeSingle(),
+  ) as (Assignment & { m: Milestone; s: { class_id: string | null } | null }) | null;
   if (!row) throw new HttpError(404, 'not_found', 'Không tìm thấy bài');
-  const { m, ...a } = row;
-  const ext = await loadExtensions({ studentIds: [studentId], milestoneIds: [m.id] });
-  return { a: a as Assignment, m: withExtension(m, ext.get(extKey(studentId, m.id))) };
+  const { m, s, ...a } = row;
+  const [ext, allPauses] = await Promise.all([loadExtensions({ studentIds: [studentId], milestoneIds: [m.id] }), loadPauses()]);
+  const own = pausesFor({ id: studentId, class_id: s?.class_id ?? null }, allPauses);
+  return { a: a as Assignment, m: withPauses(withExtension(m, ext.get(extKey(studentId, m.id))), own, new Date().toISOString()) };
 }
 
 export interface AnswerLite { id: string; word_id: string; mode: string; correct: boolean; flagged: boolean; qtype: string; box_before: number | null; box_after: number | null; created_at: string }

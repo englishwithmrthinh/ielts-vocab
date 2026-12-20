@@ -22,6 +22,7 @@ import { dueWords, fillerWords, selectWords } from '../../shared/assignment';
 import { buildQuestion, chooseFixType, chooseType, grade, isTypingType, planNext, type AnswerKey, type QuestionPayload } from '../../shared/questions';
 import { daysLate, scoreForDaysLate, scoreIfSubmittedAt } from '../../shared/lateness';
 import { vnDate, weekStart, addDays, vnStartOfDay } from '../../shared/time';
+import { pausedOn } from '../../shared/pauses';
 import { makeCheck } from '../../shared/check';
 import { requireStudent } from '../lib/auth';
 import { errorResponse, HttpError, json, readJson } from '../lib/http';
@@ -48,11 +49,12 @@ async function home(studentId: string): Promise<HomeResponse> {
   const opens = plan.milestones.filter((m) => plan.status.get(m.id) === 'open');
   const list = [...owing, ...opens];
   const tomorrow = new Date(Date.parse(t) + 86_400_000).toISOString();
+  const frozenTomorrow = !!pausedOn(plan.pauses, vnDate(tomorrow)); // ngày mai còn dừng thì điểm không giảm
   const assignments: AssignmentCard[] = list.map((m, i) => {
     const a = plan.assignments.get(m.id);
     return {
       assignmentId: a?.id ?? null, milestoneId: m.id, date: m.date, kind: m.kind, status: plan.status.get(m.id)!,
-      deadlineAt: m.deadline_at, currentPct: scoreIfSubmittedAt(vnDate(m.deadline_at), t), tomorrowPct: scoreIfSubmittedAt(vnDate(m.deadline_at), tomorrow),
+      deadlineAt: m.deadline_at, currentPct: scoreIfSubmittedAt(vnDate(m.deadline_at), t), tomorrowPct: scoreIfSubmittedAt(vnDate(m.deadline_at), frozenTomorrow ? t : tomorrow),
       daysLateNow: daysLate(vnDate(m.deadline_at), t), blocked: i > 0 && owing.length > 0,
       progress: { done: Math.min(a?.answered_count ?? 0, a?.required_count ?? 0), required: a?.required_count ?? null },
     };
@@ -66,6 +68,7 @@ async function home(studentId: string): Promise<HomeResponse> {
     xpTotal: xps.reduce((n, x) => n + x.amount, 0),
     xpThisWeek: xps.filter((x) => x.created_at >= wk).reduce((n, x) => n + x.amount, 0),
     canPractice: list.length === 0,
+    paused: plan.paused,
   };
 }
 
@@ -319,7 +322,7 @@ async function submit(studentId: string, assignmentId: string): Promise<SubmitRe
     loadPlan(studentId, t),
     db().from('student_words').select('word_id', { count: 'exact', head: true }).eq('student_id', studentId).eq('box', PASS_BOX),
   ]);
-  const weekMs = must(weekMsR) as { id: string }[];
+  const weekMs = (must(weekMsR) as { id: string }[]).filter((x) => !plan.pausedIds.has(x.id)); // mốc tạm dừng không tính
   const weekAs = must(weekAsR) as unknown as { milestone_id: string; status: string; days_late: number | null }[];
   const passCount = passR.count ?? 0;
 

@@ -12,6 +12,7 @@ import LessonsPage from './pages/LessonsPage';
 import ReviewPage from './pages/ReviewPage';
 import ReportsPage from './pages/ReportsPage';
 import OverviewPage from './pages/OverviewPage';
+import PausesPage from './pages/PausesPage';
 import SuggestionsPage from './pages/SuggestionsPage';
 import FlagsPage from './pages/FlagsPage';
 
@@ -25,6 +26,7 @@ const NAV: { to: string; label: string; badge?: 'suggestions' | 'flags' }[] = [
   { to: 'lop', label: 'Lớp' },
   { to: 'hoc-sinh', label: 'Học sinh' },
   { to: 'lich-moc', label: 'Lịch mốc' },
+  { to: 'tam-dung', label: 'Tạm dừng' },
 ];
 
 export default function AdminApp() {
@@ -124,6 +126,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
           <Route path="lop" element={<ClassesPage />} />
           <Route path="hoc-sinh" element={<StudentsPage />} />
           <Route path="lich-moc" element={<CalendarPage />} />
+          <Route path="tam-dung" element={<PausesPage />} />
           <Route path="*" element={<Navigate to="bo-tu" replace />} />
         </Routes>
       </main>

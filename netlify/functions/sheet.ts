@@ -14,6 +14,8 @@ import { PASS_BOX } from '../../shared/types';
 import { daysLate, scoreIfSubmittedAt, unsubmittedStatus } from '../../shared/lateness';
 import { extKey, withExtension } from '../../shared/deadlines';
 import { loadExtensions } from '../lib/extensions';
+import { pausesFor, withPauses } from '../../shared/pauses';
+import { loadPauses } from '../lib/pauses';
 import { beforeFirst } from '../../shared/first-due';
 import { loadFirstIdx } from '../lib/first-due';
 import { addDays, isoWeekday, monthKey, nextMonth, vnDate, vnStartOfDay, weekStart } from '../../shared/time';
@@ -99,22 +101,26 @@ async function studentCalendar(code: string, month: string, now: string): Promis
   const st = must(await db().from('students').select('id,code,name,created_at,class_id').eq('code', code).maybeSingle()) as
     { id: string; code: string; name: string; created_at: string; class_id: string | null } | null;
   if (!st) return new Response('Không tìm thấy học sinh', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
-  const [msR, asR, clR, ext, firstIdx] = await Promise.all([
+  const [msR, asR, clR, ext, firstIdx, pauses] = await Promise.all([
     db().from('milestones').select('*').eq('month', month).order('date'),
     db().from('assignments').select('*').eq('student_id', st.id),
     st.class_id ? db().from('classes').select('name').eq('id', st.class_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     loadExtensions({ studentIds: [st.id] }),
     loadFirstIdx([st.id]),
+    loadPauses(),
   ]);
-  const ms = (must(msR) as Milestone[]).map((m) => withExtension(m, ext.get(extKey(st.id, m.id))));
   const byM = new Map((must(asR) as Assignment[]).map((a) => [a.milestone_id, a]));
+  const myPauses = pausesFor(st, pauses);
+  const offAll = new Set((must(msR) as Milestone[]).filter((m) => m.is_off).map((m) => m.id));
+  const ms = (must(msR) as Milestone[]).map((m) => withExtension(m, ext.get(extKey(st.id, m.id))))
+    .map((m) => (byM.get(m.id)?.status === 'submitted' ? m : withPauses(m, myPauses, now)));
   const cls = (clR.data as { name: string } | null)?.name ?? 'Chưa xếp lớp';
   const vnDM = (iso: string) => { const d = new Date(Date.parse(iso) + 7 * 3600_000).toISOString(); return `${d.slice(8, 10)}/${d.slice(5, 7)}`; };
   const vnHM = (iso: string) => new Date(Date.parse(iso) + 7 * 3600_000).toISOString().slice(11, 16);
   const cnt = { ok: 0, late: 0, owing: 0, open: 0 };
   const cell = new Map<string, { cls: string; title: string; sub: string }>();
   for (const m of ms) {
-    if (m.is_off) { cell.set(m.date, { cls: 'off', title: 'Nghỉ', sub: '' }); continue; }
+    if (m.is_off) { cell.set(m.date, { cls: 'off', title: offAll.has(m.id) ? 'Nghỉ' : 'Tạm dừng', sub: '' }); continue; }
     if (Date.parse(m.deadline_at) < Date.parse(st.created_at)) { cell.set(m.date, { cls: 'off', title: '—', sub: 'chưa vào lớp' }); continue; }
     if (beforeFirst(m, firstIdx.get(st.id))) { cell.set(m.date, { cls: 'off', title: '—', sub: 'chưa có từ' }); continue; }
     const a = byM.get(m.id);
@@ -176,13 +182,14 @@ async function all<T>(q: (from: number, to: number) => PromiseLike<{ data: T[] |
 interface Stu { id: string; code: string; name: string; created_at: string; class_id: string | null; cls: string }
 
 async function base() {
-  const [stR, msR, as, clR, ext, first] = await Promise.all([
+  const [stR, msR, as, clR, ext, first, pauses] = await Promise.all([
     db().from('students').select('id,code,name,created_at,class_id').eq('active', true).order('code'),
     db().from('milestones').select('*').order('date'),
     all<Assignment>((f, t) => db().from('assignments').select('*').range(f, t)),
     db().from('classes').select('id,name'),
     loadExtensions(),
     loadFirstIdx(),
+    loadPauses(),
   ]);
   const clsName = new Map((must(clR) as { id: string; name: string }[]).map((c) => [c.id, c.name]));
   // Một tab cho tất cả, có cột Lớp, sắp theo lớp rồi theo mã (chưa xếp lớp ở cuối)
@@ -192,9 +199,13 @@ async function base() {
   const milestones = must(msR) as Milestone[];
   const byKey = new Map(as.map((a) => [`${a.student_id}|${a.milestone_id}`, a]));
   /** Mốc với hạn hiệu lực của học sinh s (có gia hạn riêng thì dùng hạn riêng) */
-  const eff = (s: Stu, m: Milestone): Milestone => withExtension(m, ext.get(extKey(s.id, m.id)));
+  const pausesOf = new Map(students.map((s) => [s.id, pausesFor(s, pauses)]));
+  const eff = (s: Stu, m0: Milestone, now: string): Milestone => {
+    const m = withExtension(m0, ext.get(extKey(s.id, m0.id)));
+    return byKey.get(`${s.id}|${m0.id}`)?.status === 'submitted' ? m : withPauses(m, pausesOf.get(s.id) ?? [], now);
+  };
   const statusOf = (s: Stu, m0: Milestone, now: string): AssignmentStatus | null => {
-    const m = eff(s, m0);
+    const m = eff(s, m0, now);
     if (m.is_off) return 'off';
     if (Date.parse(m.deadline_at) < Date.parse(s.created_at)) return null; // trước khi học sinh vào lớp
     if (beforeFirst(m, first.get(s.id))) return null; // chưa có từ thì chưa có bài
@@ -245,7 +256,7 @@ async function homNay(now: string) {
     rows.push([
       s.cls, s.code, s.name, st ? STATUS_VI[st] : '',
       a ? `${a.answered_count}/${a.required_count ?? '?'}` : '',
-      a?.score_pct ?? (st === 'owing' && m ? `nếu nộp giờ: ${scoreIfSubmittedAt(vnDate(eff(s, m).deadline_at), now)}%` : ''),
+      a?.score_pct ?? (st === 'owing' && m ? `nếu nộp giờ: ${scoreIfSubmittedAt(vnDate(eff(s, m, now).deadline_at), now)}%` : ''),
       mine.length, mine.length ? Math.round((100 * mine.filter((x) => x.correct).length) / mine.length) : '',
       owing, pass.filter((x) => x.student_id === s.id).length,
     ]);
@@ -260,7 +271,7 @@ async function chuaLam(now: string) {
     for (const m0 of milestones) {
       const st = statusOf(s, m0, now);
       if (st !== 'open' && st !== 'owing') continue;
-      const m = eff(s, m0);
+      const m = eff(s, m0, now);
       const a = byKey.get(`${s.id}|${m.id}`);
       rows.push([
         s.cls, s.code, s.name, `${KIND[m.kind]} ${m.date}`,

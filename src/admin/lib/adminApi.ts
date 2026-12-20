@@ -3,7 +3,7 @@
  * Chế độ demo (?demo=1 trên URL): dùng dữ liệu giả trong trình duyệt, không cần
  * máy chủ — để xem giao diện và chụp màn hình khi chưa có Supabase/Netlify.
  */
-import type { AdminFlagsResponse, AdminReportsResponse, AdminSuggestionsResponse, Class, ClassesResponse, Lesson, Milestone, Student, Word } from '@shared/types';
+import type { AdminFlagsResponse, AdminReportsResponse, AdminSuggestionsResponse, Class, ClassesResponse, Lesson, Milestone, Pause, Student, Word } from '@shared/types';
 import { api } from '../../lib/api';
 import { mockApi } from './mock';
 import type { AdminOverview } from './overview';
@@ -130,6 +130,11 @@ export const adminApi = {
   updateStudent: (id: string, patch: { name?: string; active?: boolean; pin?: string; birth?: string }) =>
     call<{ student: Student }>('POST', '/api/admin/students/update', { id, ...patch }),
   resetPins: (ids: string[]) => call<{ cards: StudentCard[] }>('POST', '/api/admin/students/reset-pins', { ids }),
+
+  pauses: () => call<{ pauses: Pause[]; ready: boolean }>('GET', '/api/admin/pauses'),
+  addPause: (p: { scope: 'all' | 'classes' | 'students'; ids?: string[]; from: string; to: string | null; note?: string }) => call<{ created: number }>('POST', '/api/admin/pauses', p),
+  updatePause: (id: string, to: string | null) => call<{ ok: true }>('POST', '/api/admin/pauses/update', { id, to }),
+  endPause: (id: string) => call<{ ok: true }>('POST', '/api/admin/pauses/end', { id }),
 
   milestones: (month: string) => call<{ milestones: Milestone[] }>('GET', `/api/admin/milestones?month=${month}`),
   setOff: (id: string, off: boolean) => call<{ ok: true }>('POST', '/api/admin/milestones/off', { id, off }),

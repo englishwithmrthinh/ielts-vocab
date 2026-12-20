@@ -120,6 +120,7 @@ export default function ClassesPage() {
                       {!c.active && <Badge>Đã ẩn</Badge>}
                       <div className="ml-auto flex gap-1">
                         <Link to={`/admin/hoc-sinh?lop=${c.id}`}><Button variant="ghost">Xem học sinh</Button></Link>
+                        {c.active && <Link to={`/admin/tam-dung?lop=${c.id}`}><Button variant="ghost">Tạm dừng</Button></Link>}
                         <Button variant="ghost" onClick={() => { setEditId(c.id); setEditName(c.name); }}>Đổi tên</Button>
                         <Button
                           variant="ghost"
